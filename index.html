@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELECTROLYSIS PROTOCOL</title>
+<style>
+:root{--bg:#080B10;--pn:#111923;--or:#FF8A24;--tq:#27D7C5;--ok:#4DFF9A;--ng:#FF4757;--tx:#E7EDF5;--sb:#8291A3;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:ui-monospace,Consolas,"BIZ UDGothic","MS Gothic",monospace;color:var(--tx);font-size:14px;line-height:1.5;background:var(--bg) linear-gradient(#27d7c50b 1px,transparent 1px) 0 0/28px 28px;min-height:100vh}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(transparent 0 3px,#0003 3px 4px)}
+button{font:inherit;color:inherit;background:var(--pn);border:1px solid #ff8a2466;padding:6px 12px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--tq);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 16px;background:var(--pn);border-bottom:2px solid var(--or)}
+h1{color:var(--or);font-size:18px;letter-spacing:.1em}
+.hud{display:flex;gap:18px;color:var(--sb)}.hud b{color:var(--tx);margin-left:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px 200px;gap:12px;padding:12px;align-items:start}
+section,aside{background:var(--pn);border:1px solid #27d7c533;padding:10px}
+h2{font-size:15px;color:var(--or);border-left:4px solid var(--or);padding-left:8px;margin:8px 0 4px}
+.row{display:grid;grid-template-columns:1.2fr 1.5fr .7fr;gap:5px;margin-top:5px}
+.head{color:var(--sb);font-size:12px}
+.blk{border-top:1px solid #8291a355;margin-top:8px;padding-top:3px}
+.plate{font-size:11px;color:var(--sb)}
+.col{display:grid;gap:5px}
+.slot{min-height:48px;border:1px dashed #8291a388;background:#0006;padding:5px 7px;text-align:left;position:relative;overflow:hidden;color:var(--sb)}
+.slot.done{border:1px solid var(--or);color:var(--tx);box-shadow:0 0 10px #ff8a2466;animation:snap .35s}
+.slot.done::before{content:"";position:absolute;left:0;right:0;height:3px;background:var(--ok);top:-4px;animation:scan .6s}
+.slot.bad{border-color:var(--ng);animation:glitch .35s}
+#store{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+#cards{display:grid;gap:6px;margin-top:8px}
+.card{display:flex;gap:8px;text-align:left;border-left:5px solid;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ion{border-color:var(--tq)}.rx{border-color:var(--or)}.res{border-color:var(--tx)}
+.card small{color:var(--sb);display:block;font-size:10px}
+.grip{touch-action:none;cursor:grab;color:var(--sb);align-self:stretch;padding:0 4px}
+.card.sel{background:#27d7c533;box-shadow:0 0 10px var(--tq)}
+.ghost{position:fixed;z-index:40;pointer-events:none;width:270px;opacity:.9}
+#msg{min-height:80px;margin:8px 0;white-space:pre-line}
+aside button{width:100%;margin-top:6px}
+.lamp{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);margin-right:6px}
+#pop{position:fixed;top:30%;left:50%;transform:translateX(-50%);font-size:30px;color:var(--or);text-shadow:0 0 16px var(--or);pointer-events:none;z-index:45;opacity:0;white-space:nowrap}
+#pop.on{animation:pop 1.1s}
+.ov{position:fixed;inset:0;background:#080b10ee;display:grid;place-items:center;z-index:30;padding:16px;overflow:auto}
+.ov[hidden]{display:none}
+.box{border:1px solid var(--or);background:var(--pn);padding:24px;max-width:520px;text-align:center;box-shadow:0 0 30px #ff8a2444}
+.box button{margin:12px 4px 0}
+.restored #table{animation:restore 1.4s 2;border-color:var(--ok)}
+@keyframes snap{from{transform:scale(1.08);background:#ff8a2488}}
+@keyframes scan{to{top:100%}}
+@keyframes glitch{25%{transform:translateX(-6px);background:#ff475766}75%{transform:translateX(6px)}}
+@keyframes pop{15%,75%{opacity:1}}
+@keyframes restore{50%{box-shadow:0 0 40px var(--ok);filter:brightness(1.4)}}
+@media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) 270px}aside{grid-column:1/-1}}
+@media(max-width:700px){main{display:flex;flex-direction:column;align-items:stretch;padding:6px 6px 42vh}#store{position:fixed;top:auto;bottom:0;left:0;right:0;max-height:40vh;z-index:10;border-top:2px solid var(--or)}.row{grid-template-columns:1fr 1.25fr .75fr;font-size:11px}.slot{padding:3px;overflow-wrap:anywhere}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}#pop.on{opacity:1}}
+</style>
+</head>
+<body>
+<header><h1>ELECTROLYSIS PROTOCOL</h1>
+<div class="hud"><span>SCORE<b id="sc">0</b></span><span>COMBO<b id="co">0</b></span><span>ACCURACY<b id="ac">--</b></span><span>TIMER<b id="tm">00:00</b></span></div></header>
+<main>
+<section id="table"></section>
+<section id="store"><b>カードストレージ</b> <button id="shuf">シャッフル</button><div id="cards"></div></section>
+<aside><div><span class="lamp"></span><span id="prog"></span></div><div id="msg" aria-live="polite"></div>
+<button id="re">リスタート</button><button id="menu">タイトルへ</button><button id="result" hidden>結果を表示</button>
+<p class="plate">カードをドラッグするか、カード→空欄の順にタップ。スマホのドラッグは ⠿ をつかむ。正解した欄をタップすると解説を表示。</p></aside>
+</main>
+<div id="pop"></div>
+<div class="ov" id="title"><div class="box"><h1>ELECTROLYSIS PROTOCOL</h1><p>Restore the Electrolysis Database.</p>
+<p>破損した電気分解反応データベースを復元せよ。オペレーター、全カードを正しい欄へ。</p>
+<button data-mode="n">NORMAL（ヒントあり）</button><button data-mode="h">HARD（ヒントなし・全混合）</button></div></div>
+<div class="ov" id="end" hidden><div class="box"><h1>COMPLETE</h1><div id="sum"></div><button id="see">全組み合わせを確認</button><button id="again">もう一度</button></div></div>
+<script>
+"use strict";
+/* ===== 教材データ ===== */
+// cls: 同じclsの行は上下どちらに置いてもよい
+const DATA=[
+{id:"c1",el:"C",cls:"c1",ion:"イオン化傾向が小さい金属の陽イオン（Ag⁺、Cu²⁺ など）",rx:["Ag⁺ + e⁻ → Ag","Cu²⁺ + 2e⁻ → Cu"],res:"金属が析出",why:"Ag⁺やCu²⁺は還元されやすく、陰極で電子を受け取って金属になる。"},
+{id:"c2",el:"C",cls:"cs",ion:"H⁺（酸の水溶液）",rx:["2H⁺ + 2e⁻ → H₂"],res:"水素が発生",why:"酸の水溶液では、H⁺が陰極で還元されて水素が発生する。"},
+{id:"c3",el:"C",cls:"cs",ion:"イオン化傾向が大きい金属の陽イオン（Al³⁺、Na⁺、K⁺、Li⁺ など）",rx:["2H₂O + 2e⁻ → H₂ + 2OH⁻"],note:"溶媒の水分子が還元される。",res:"水素が発生",why:"Na⁺などは水より還元されにくいため、水が還元されて水素が発生する。"},
+{id:"a1",el:"A",cls:"a1",plate:"Pt、C以外の金属",ion:"Cu、Ag（Pt、C以外の金属を電極に用いた場合）",rx:["Cu → Cu²⁺ + 2e⁻","Ag → Ag⁺ + e⁻"],res:"電極が溶解",why:"CuやAgの電極は、陽極で自身が酸化されて溶ける。"},
+{id:"a2",el:"A",cls:"a2",ion:"Cl⁻、I⁻ などのハロゲン化物イオン",rx:["2Cl⁻ → Cl₂ + 2e⁻","2I⁻ → I₂ + 2e⁻"],res:"ハロゲンが生成",why:"Cl⁻は陽極で酸化されて塩素に、I⁻はヨウ素になる。"},
+{id:"a3",el:"A",cls:"as",ion:"OH⁻（塩基性の水溶液）",rx:["4OH⁻ → 2H₂O + O₂ + 4e⁻"],res:"酸素が発生",why:"塩基性の水溶液では、OH⁻が酸化されて酸素が発生する。"},
+{id:"a4",el:"A",cls:"as",ion:"NO₃⁻、SO₄²⁻ などの多原子イオン",rx:["2H₂O → O₂ + 4H⁺ + 4e⁻"],note:"溶媒の水分子が酸化される。",res:"酸素が発生",why:"NO₃⁻やSO₄²⁻は酸化されにくいため、水が酸化されて酸素が発生する。"}];
+const KIND={ion:"イオン",rx:"化学反応",res:"結果"};
+/* ===== ゲームロジック ===== */
+const $=s=>document.querySelector(s);
+const byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
+let S,timer,audio,dragged=false;
+
+function make(tag,cls,html){const e=document.createElement(tag);e.className=cls;e.innerHTML=html||"";return e}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function beep(freqs,type){
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+  freqs.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.08;
+    o.type=type||"square";o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);
+    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.13)})}catch(e){}
+}
+function start(mode){
+  clearInterval(timer);
+  S={mode,score:0,combo:0,right:0,total:0,sec:0,sel:null,over:false,bind:{},cards:[],slots:22};
+  DATA.forEach(d=>{
+    S.cards.push({id:d.id+"-i",type:"ion",g:d.id,text:d.ion});
+    d.rx.forEach((t,i)=>S.cards.push({id:d.id+"-r"+i,type:"rx",g:d.id,text:t+(d.note?`<br>（${d.note}）`:"")}));
+    S.cards.push({id:d.id+"-o",type:"res",g:d.id,text:d.res});
+  });
+  S.slots=S.cards.length;shuffle(S.cards);
+  $("#title").hidden=$("#end").hidden=true;$("#result").hidden=true;
+  document.body.classList.remove("restored");
+  $("#msg").textContent="SYSTEM READY：カードを配置してください。";
+  buildTable();drawCards();hud();
+  timer=setInterval(()=>{S.sec++;hud()},1000);
+}
+function buildTable(){
+  const t=$("#table");t.innerHTML='<div class="row head"><span>水溶液中のイオン</span><span>反応</span><span>結果</span></div>';
+  DATA.forEach((d,i)=>{
+    if(i===0)t.append(make("h2","","陰極（電極：Pt、C、Cu、Ag）"));
+    if(i===3)t.append(make("h2","","陽極"));
+    const blk=make("div","blk",d.el==="A"?`<div class="plate">極板：${d.plate||"Pt、C"}</div>`:""),row=make("div","row"),col=make("div","col");
+    const slot=(type,n)=>{const b=make("button","slot","［"+KIND[type]+"］");Object.assign(b.dataset,{type,row:i,n});b.onclick=()=>tapSlot(b);return b};
+    d.rx.forEach((_,n)=>col.append(slot("rx",n)));
+    row.append(slot("ion",0),col,slot("res",0));blk.append(row);t.append(blk);
+  });
+}
+function drawCards(){
+  const list=S.mode==="n"?["ion","rx","res"].flatMap(k=>S.cards.filter(c=>c.type===k)):S.cards;
+  $("#cards").replaceChildren(...list.map(c=>{
+    const b=make("button","card "+c.type+(S.sel===c.id?" sel":""),`<span class="grip">⠿</span><span><small>${KIND[c.type]}カード</small>${c.text}</span>`);
+    b.onclick=()=>{if(dragged)return;S.sel=S.sel===c.id?null:c.id;drawCards()};
+    b.onpointerdown=e=>drag(e,c,b);
+    return b;
+  }));
+}
+function drag(e,card,el){
+  dragged=false;
+  if(e.button||(e.pointerType!=="mouse"&&!e.target.classList.contains("grip")))return;
+  let ghost;const x=e.clientX,y=e.clientY;
+  const move=m=>{
+    if(!ghost&&Math.hypot(m.clientX-x,m.clientY-y)<7)return;
+    if(!ghost){dragged=true;ghost=el.cloneNode(true);ghost.classList.add("ghost");document.body.append(ghost)}
+    ghost.style.left=m.clientX-30+"px";ghost.style.top=m.clientY-20+"px";
+    if(m.clientY<60)scrollBy(0,-12);else if(innerWidth>700&&m.clientY>innerHeight-40)scrollBy(0,12);
+  };
+  const up=u=>{
+    removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);
+    if(!ghost)return;ghost.remove();
+    const target=u.type==="pointerup"&&document.elementFromPoint(u.clientX,u.clientY)?.closest(".slot");
+    if(target&&!target.dataset.done)answer(card,target);
+    setTimeout(()=>dragged=false);
+  };
+  addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",up);
+}
+function tapSlot(slot){
+  if(slot.dataset.done){const d=byId[slot.dataset.done];$("#msg").textContent="解説："+d.why;return}
+  const c=S.cards.find(c=>c.id===S.sel);
+  if(c)answer(c,slot);else $("#msg").textContent="先にカードを選んでください。";
+}
+// 判定はIDで行う。戻り値は対応する教材ID（不正解ならnull）
+function judge(card,type,row){
+  const d=DATA[row],g=byId[card.g];
+  if(card.type!==type||g.cls!==d.cls)return null;
+  if(type==="res")return g.id; // 同じclsの結果は共通
+  if(S.bind[row])return S.bind[row]===g.id?g.id:null;
+  return Object.values(S.bind).includes(g.id)?null:g.id;
+}
+function answer(card,slot){
+  if(S.over||slot.dataset.done)return;
+  const type=slot.dataset.type,row=+slot.dataset.row,gid=judge(card,type,row);
+  S.total++;S.sel=null;
+  if(!gid){
+    S.combo=0;beep([130,90],"sawtooth");
+    slot.classList.remove("bad");void slot.offsetWidth;slot.classList.add("bad");
+    setTimeout(()=>slot.classList.remove("bad"),400);
+    let hint="ERROR：配置が一致しません。";
+    if(S.mode==="n")hint+="\nHINT："+(card.type!==type?"カードの種類と列をそろえよう。":byId[card.g].el!==DATA[row].el?"陰極はe⁻を受け取る還元、陽極はe⁻を放出する酸化。":"同じ行のイオン・反応・結果の対応と、極板を確認しよう。");
+    $("#msg").textContent=hint;
+  }else{
+    if(type!=="res")S.bind[row]=gid;
+    S.right++;S.combo++;S.score+=100+Math.min(S.combo-1,10)*20;
+    slot.dataset.done=gid;slot.classList.add("done");slot.innerHTML=card.text;
+    S.cards=S.cards.filter(c=>c!==card);
+    beep(S.combo>=5?[660,880,1320]:[660,990]);
+    $("#msg").textContent=S.mode==="n"?"OK："+(type==="res"?byId[DATA[row].id].res+"を復元。欄をタップすると解説。":byId[gid].why):"OK：LOCKED";
+    const label=S.combo===10?"PROTOCOL MASTER":S.combo===5?"HIGH ACCURACY":S.combo>=3?"COMBO x"+S.combo:"";
+    if(label){const p=$("#pop");p.textContent=label;p.classList.remove("on");void p.offsetWidth;p.classList.add("on")}
+    // 結果欄の解説は、その行のイオンが確定していればその内容にする
+    if(S.bind[row])document.querySelectorAll(`.slot.done[data-row="${row}"]`).forEach(e=>e.dataset.done=S.bind[row]);
+  }
+  drawCards();hud();
+  if(!S.cards.length)finish();
+}
+function accuracy(){return S.total?Math.round(S.right/S.total*100):null}
+function clock(){return [S.sec/60|0,S.sec%60].map(n=>String(n).padStart(2,"0")).join(":")}
+function hud(){
+  $("#sc").textContent=S.score;$("#co").textContent=S.combo;
+  $("#ac").textContent=accuracy()===null?"--":accuracy()+"%";$("#tm").textContent=clock();
+  $("#prog").textContent=`復元 ${S.right}/${S.slots}（${S.mode==="n"?"NORMAL":"HARD"}）`;
+}
+function finish(){
+  S.over=true;clearInterval(timer);
+  const bonus=Math.max(0,600-S.sec)*5,a=S.right/S.total*100;S.score+=bonus;hud();
+  const rank=a===100?"S：PERFECT RESTORATION":a>=90?"A：EXCELLENT":a>=75?"B：GOOD":"C：REQUIRES TRAINING";
+  $("#sum").innerHTML=`<p>DATABASE RESTORED</p><h2>${rank}</h2><p>最終スコア ${S.score}（タイムボーナス ${bonus}）<br>正答率 ${accuracy()}%<br>所要時間 ${clock()}</p>`;
+  document.body.classList.add("restored");beep([523,659,784,1047],"triangle");
+  const game=S;setTimeout(()=>{if(S===game&&S.over){$("#end").hidden=false;$("#result").hidden=false}},1600);
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>start(b.dataset.mode));
+$("#shuf").onclick=()=>{shuffle(S.cards);drawCards()};
+$("#re").onclick=$("#again").onclick=()=>start(S.mode);
+$("#menu").onclick=()=>{clearInterval(timer);$("#title").hidden=false};
+$("#see").onclick=()=>{$("#end").hidden=true;scrollTo(0,0);$("#msg").textContent="完成表を確認中。各欄をタップすると解説を表示します。"};
+$("#result").onclick=()=>$("#end").hidden=false;
+start("n");clearInterval(timer);$("#title").hidden=false;
+</script>
+</body>
+</html>
